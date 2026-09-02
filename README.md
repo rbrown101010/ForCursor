@@ -27,12 +27,19 @@ npm run dev           # http://localhost:5173
 
 No Convex account handy? `CONVEX_AGENT_MODE=anonymous npx convex dev` runs a local backend.
 
-## Deploy
+## Deploy (no terminal needed)
 
-1. **Convex (production):** `npx convex deploy` — prints the `https://<name>.convex.cloud` URL.
-2. **Vercel:** import this repo (framework: Vite). Add the environment variable `VITE_CONVEX_URL=https://<name>.convex.cloud`, then deploy. Or from the CLI: `vercel --prod -e VITE_CONVEX_URL=https://<name>.convex.cloud`.
+The Vercel build runs `scripts/vercel-build.mjs`, which deploys the Convex functions and injects the deployment URL automatically when a Convex deploy key is present.
 
-Use `npx convex dev` while developing; `npx convex deploy` is for production only.
+1. Import this repo at [vercel.com/new](https://vercel.com/new). Framework preset: **Vite** (settings come from `vercel.json`).
+2. Give the project a Convex production deploy key as the environment variable `CONVEX_DEPLOY_KEY`, either way:
+   - **Integration:** Vercel project → Integrations → add **Convex** → it creates the project and sets the key for you.
+   - **By hand:** [dashboard.convex.dev](https://dashboard.convex.dev) → your project → Settings → *Production* deploy key → paste it into Vercel as `CONVEX_DEPLOY_KEY`.
+3. Deploy. The first build pushes the schema and functions, the app seeds its demo data on first load.
+
+Already have a deployment? Set `VITE_CONVEX_URL=https://<name>.convex.cloud` instead and the build skips the Convex step.
+
+CLI equivalent: `npx convex deploy` then `vercel --prod`. Use `npx convex dev` while developing; `npx convex deploy` is production only.
 
 ## Let agents operate it
 
