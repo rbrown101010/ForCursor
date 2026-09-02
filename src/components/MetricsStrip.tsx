@@ -44,8 +44,8 @@ export function MetricsStrip() {
         onClick={() => setOpen((o) => !o)}
       >
         <div className="grid flex-1 grid-cols-2 divide-line sm:grid-cols-3 lg:grid-cols-6 lg:divide-x">
-          {headline.map((s) => (
-            <div key={s.label} className="min-w-0 px-4 py-3">
+          {headline.map((s, i) => (
+            <div key={i} className="min-w-0 px-4 py-3">
               <p className="truncate text-xs text-fg-2">{s.label}</p>
               <div className="mt-0.5 flex items-baseline gap-2">
                 <span className="num text-lg font-semibold tracking-tight">{s.value}</span>

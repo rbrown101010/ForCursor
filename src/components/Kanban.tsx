@@ -12,10 +12,11 @@ import {
   type DragEndEvent,
   type DragOverEvent,
   type DragStartEvent,
+  type KeyboardCoordinateGetter,
 } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Plus } from "lucide-react";
+import { Maximize2, Plus } from "lucide-react";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { HUMAN_ACTOR } from "../lib/actor";
@@ -26,6 +27,32 @@ import { CardSheet } from "./CardSheet";
 type Board = "week" | "partnerships";
 type Card = Doc<"cards">;
 type Column = Doc<"columns">;
+
+/**
+ * Keyboard alternative to mouse drag: Space picks a card up, ←/→ jump to the
+ * neighbouring column, ↑/↓ reorder inside a column, Space drops.
+ */
+const columnAwareKeyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
+  if (event.code !== "ArrowLeft" && event.code !== "ArrowRight") {
+    return sortableKeyboardCoordinates(event, args);
+  }
+  event.preventDefault();
+  const { collisionRect, droppableContainers, droppableRects } = args.context;
+  if (!collisionRect) return undefined;
+  const columns = droppableContainers
+    .getEnabled()
+    .filter((c) => String(c.id).startsWith("col:"))
+    .map((c) => droppableRects.get(c.id))
+    .filter((rect): rect is NonNullable<typeof rect> => rect !== undefined)
+    .sort((a, b) => a.left - b.left);
+  const forward = event.code === "ArrowRight";
+  const candidates = columns.filter((rect) =>
+    forward ? rect.left > collisionRect.left + 20 : rect.right < collisionRect.left - 20,
+  );
+  const target = forward ? candidates[0] : candidates[candidates.length - 1];
+  if (!target) return undefined;
+  return { x: target.left + 8, y: target.top + 48 };
+};
 
 export function Kanban({ board }: { board: Board }) {
   const columns = useQuery(api.boards.listColumns, { board });
@@ -54,7 +81,7 @@ export function Kanban({ board }: { board: Board }) {
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(KeyboardSensor, { coordinateGetter: columnAwareKeyboardCoordinates }),
   );
 
   const findColumnKey = (id: string): string | null => {
@@ -253,7 +280,7 @@ function SortableCard({ card, board, onOpen }: { card: Card; board: Board; onOpe
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={isDragging ? "opacity-30" : ""}
+      className={`focus-ring rounded-lg ${isDragging ? "opacity-30" : ""}`}
       {...attributes}
       {...listeners}
     >
@@ -269,18 +296,24 @@ export function CardBody({ card, board, onOpen }: { card: Card; board: Board; on
 
   return (
     <article
-      className="card group cursor-grab p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors duration-150 hover:border-line-strong active:cursor-grabbing"
+      className="card group relative cursor-grab p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors duration-150 hover:border-line-strong active:cursor-grabbing"
       onClick={onOpen}
-      onKeyDown={(e) => {
-        if (onOpen && (e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) {
-          e.preventDefault();
-          onOpen();
-        }
-      }}
-      role={onOpen ? "button" : undefined}
-      tabIndex={onOpen ? 0 : undefined}
-      aria-label={onOpen ? `Open ${card.title}` : undefined}
     >
+      {onOpen ? (
+        <button
+          type="button"
+          aria-label={`Open ${card.title}`}
+          className="btn-icon absolute top-1.5 right-1.5 size-6 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-visible:opacity-100"
+          onPointerDown={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpen();
+          }}
+        >
+          <Maximize2 size={12} aria-hidden="true" />
+        </button>
+      ) : null}
       {board === "partnerships" && card.brand ? (
         <div className="mb-1.5 flex items-center justify-between gap-2">
           <span className="truncate text-[13px] font-semibold" translate="no">
